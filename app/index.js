@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
-import { StyleSheet, Text, View, TouchableOpacity, Vibration } from "react-native";
+import { StyleSheet, Text, View, TouchableOpacity, Vibration, Image} from "react-native";
 import { Audio } from "expo-av";
+import pomodoroBg from "../assets/images/pomodoro_bg.png";
 
 // 总时长90分钟（秒）
 const TOTAL_TIME = 90 * 60;
@@ -45,7 +46,9 @@ export default function Page() {
         await finishSoundRef.current.unloadAsync();
         finishSoundRef.current = null;
       }
-      const { sound } = await Audio.Sound.createAsync(finishSound);
+      const { sound } = await Audio.Sound.createAsync(
+          require("../assets/sounds/big_level_up.mp3")
+      );
       finishSoundRef.current = sound;
       await sound.playAsync();
     } catch (err) {
@@ -135,28 +138,62 @@ export default function Page() {
 
   return (
       <View style={styles.container}>
-        <TouchableOpacity onPress={handleTomatoPress} style={styles.tomato}>
+        {/* 右下角背景番茄装饰 */}
+        <Image
+            source={pomodoroBg}
+            style={styles.pomodoroBg}
+            resizeMode="contain"
+        />
+
+        {/* 主番茄 */}
+        <TouchableOpacity onPress={handleTomatoPress} style={styles.clock}>
           <Text style={styles.timeText}>{formatTime(timeLeft)}</Text>
           <Text style={styles.statusText}>{status}</Text>
-          {isPaused && status === "暂停中" && (
-              <Text style={styles.pausedTip}>点击继续</Text>
-          )}
         </TouchableOpacity>
-        <Text style={styles.tip}>点击大番茄可暂停/恢复</Text>
-        <Text style={styles.tip2}>每3-5分钟随机弹出10秒“休息中”</Text>
+
+        {/* 其他说明文字 */}
+        {/* <Text style={styles.tip}>点击大番茄可暂停/恢复</Text>
+    <Text style={styles.tip2}>每3-5分钟随机弹出10秒“休息中”</Text> */}
       </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#fff" },
-  tomato: {
-    width: 260, height: 260, borderRadius: 130, backgroundColor: "#FF6347",
-    justifyContent: "center", alignItems: "center", elevation: 12, shadowColor: "#000"
+  container: {
+    flex: 1,
+    backgroundColor: "#fff",
+    justifyContent: "center",
+    alignItems: "center"
   },
-  timeText: { fontSize: 56, color: "#fff", fontWeight: "bold" },
-  statusText: { fontSize: 30, color: "#fff", marginTop: 18 },
-  pausedTip: { fontSize: 20, color: "#ffe", marginTop: 10 },
-  tip: { marginTop: 40, color: "#888", fontSize: 16 },
-  tip2: { color: "#aaa", marginTop: 10, fontSize: 14 }
+  // 主番茄
+  clock: {
+    width: 250,
+    height: 250,
+    borderRadius: 130,
+    backgroundColor: "#FF6347",
+    justifyContent: "center",
+    alignItems: "center",
+    elevation: 12,
+    shadowColor: "#000"
+  },
+  timeText: {
+    fontSize: 56,
+    color: "#fff",
+    fontWeight: "bold"
+  },
+  statusText: {
+    fontSize: 30,
+    color: "#fff",
+    marginTop: 18
+  },
+  // 右下角背景番茄
+  pomodoroBg: {
+    position: "absolute",
+    width: 460,      // 比主番茄稍大
+    height: 460,
+    right: -200,      // 让图片部分露出
+    bottom: -150,     // 让图片部分露出
+    opacity: 0.5,   // 淡化
+    zIndex: -1       // 保证在主番茄后面
+  }
 });
