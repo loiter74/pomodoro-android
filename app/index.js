@@ -1,105 +1,69 @@
 import React, { useState, useEffect, useRef } from "react";
-import { StyleSheet, Text, View, Pressable , Vibration, Image } from "react-native";
+import { StyleSheet, Text, View, Pressable, Vibration, Image } from "react-native";
 import { Audio } from "expo-av";
 import pomodoroBg from "../assets/images/pomodoro_bg.png";
-import "./index.css"; // 这里引入全局CSS
+import "./index.css";
+import { playBeep, SOUND_PRESETS } from "./audioUtils";
 
-// 总时长90分钟（秒）
 const TOTAL_TIME = 90 * 60;
 
 function getRandomRestInterval() {
-  // 返回3~5分钟之间的随机秒数
   return 3 * 60 + Math.floor(Math.random() * (2 * 60 + 1));
 }
 
 export default function Page() {
-  const [timeLeft, setTimeLeft] = useState(TOTAL_TIME);
   const [isPaused, setIsPaused] = useState(false);
   const [restCountdown, setRestCountdown] = useState(0);
 
-  const restTimerRef = useRef(null);
-  const mainTimerRef = useRef(null);
+  const [endTimestamp, setEndTimestamp] = useState(Date.now() + TOTAL_TIME * 1000);
+  const [timeLeft, setTimeLeft] = useState(TOTAL_TIME);
+
   const randomRestIntervalRef = useRef(getRandomRestInterval());
   const shortBreakSoundRef = useRef(null);
   const finishSoundRef = useRef(null);
 
-  // 加载提示音
-  async function playRestSound() {
-    try {
-      if (shortBreakSoundRef.current) {
-        await shortBreakSoundRef.current.unloadAsync();
-        shortBreakSoundRef.current = null;
-      }
-      const { sound } = await Audio.Sound.createAsync(
-          require("../assets/sounds/small_level_up.mp3")
-      );
-      shortBreakSoundRef.current = sound;
-      await sound.playAsync();
-    } catch (err) {
-      console.log(err);
+  // 记录下次休息的目标时间戳
+  const [nextRestTimestamp, setNextRestTimestamp] = useState(Date.now() + randomRestIntervalRef.current * 1000);
+
+  // 计时主循环：每秒刷新一次剩余时间（用时间戳差）
+  useEffect(() => {
+    if (isPaused) return;
+    let interval;
+    if (restCountdown > 0) {
+      // 休息期间，只处理休息倒计时
+      interval = setInterval(() => {
+        setRestCountdown((prev) => {
+          if (prev === 1) {
+            // 休息结束，设置下次休息时间
+            randomRestIntervalRef.current = getRandomRestInterval();
+            setNextRestTimestamp(Date.now() + randomRestIntervalRef.current * 1000);
+          }
+          return prev > 0 ? prev - 1 : 0;
+        });
+      }, 1000);
+    } else {
+      // 工作期间，处理主倒计时和休息触发
+      interval = setInterval(() => {
+        const now = Date.now();
+        const left = Math.max(0, Math.round((endTimestamp - now) / 1000));
+        setTimeLeft(left);
+
+        // 休息触发
+        if (left > 0 && now >= nextRestTimestamp) {
+          setRestCountdown(10);
+          //Vibration.vibrate(1000);
+          playBeep(SOUND_PRESETS.gentle); // 或你喜欢的预设;
+        }
+      }, 300);
     }
-  }
-
-  async function playFinishSound() {
-    try {
-      if (finishSoundRef.current) {
-        await finishSoundRef.current.unloadAsync();
-        finishSoundRef.current = null;
-      }
-      const { sound } = await Audio.Sound.createAsync(
-          require("../assets/sounds/big_level_up.mp3")
-      );
-      finishSoundRef.current = sound;
-      await sound.playAsync();
-    } catch (err) {
-      console.log("播放结束音效失败：", err);
-    }
-  }
-
-  // 主倒计时
-  useEffect(() => {
-    if (isPaused || timeLeft <= 0) return;
-    mainTimerRef.current = setInterval(() => {
-      setTimeLeft((prev) => prev - 1);
-    }, 1000);
-    return () => clearInterval(mainTimerRef.current);
-  }, [isPaused, timeLeft]);
-
-  // 休息提示逻辑
-  useEffect(() => {
-    if (isPaused || restCountdown > 0 || timeLeft <= 0) return;
-    restTimerRef.current = setTimeout(() => {
-      setRestCountdown(10); // 休息10秒
-      Vibration.vibrate(1000); // 振动1秒
-      playRestSound();
-    }, randomRestIntervalRef.current * 1000);
-
-    return () => clearTimeout(restTimerRef.current);
-  }, [isPaused, restCountdown, timeLeft]);
-
-  // 休息倒计时
-  useEffect(() => {
-    if (restCountdown === 0) return;
-    const timer = setInterval(() => {
-      setRestCountdown((prev) => prev - 1);
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [restCountdown]);
-
-  // 休息结束后，设置下次休息时间
-  useEffect(() => {
-    if (restCountdown === 0 && timeLeft > 0) {
-      randomRestIntervalRef.current = getRandomRestInterval();
-    }
-  }, [restCountdown, timeLeft]);
+    return () => clearInterval(interval);
+  }, [isPaused, endTimestamp, restCountdown, nextRestTimestamp]);
 
   // 计时结束
   useEffect(() => {
     if (timeLeft === 0) {
       setIsPaused(true);
-      clearTimeout(restTimerRef.current);
-      clearInterval(mainTimerRef.current);
-      playFinishSound(); // 播放结束音效
+      playBeep("../assets/sounds/big_level_up.mp3");
     }
   }, [timeLeft]);
 
@@ -115,18 +79,24 @@ export default function Page() {
     };
   }, []);
 
-
+  // 点击大番茄：只切换 isPaused
   const isSwitchingRef = useRef(false);
-
-// 点击大番茄：只切换 isPaused
   const handlePomodoroPress = () => {
     if (timeLeft <= 0) return;
-    if (isSwitchingRef.current) return; // 连续点击时直接return
+    if (isSwitchingRef.current) return;
     isSwitchingRef.current = true;
-    setIsPaused((prev) => !prev);
+    setIsPaused((prev) => {
+      // 切换暂停/继续时，更新目标时间戳
+      if (prev) {
+        // 继续
+        setEndTimestamp(Date.now() + timeLeft * 1000);
+        setNextRestTimestamp(Date.now() + randomRestIntervalRef.current * 1000);
+      }
+      return !prev;
+    });
     setTimeout(() => {
       isSwitchingRef.current = false;
-    }, 300); // 300ms内不再响应点击
+    }, 300);
   };
 
   // 格式化时间
@@ -148,20 +118,57 @@ export default function Page() {
     statusText = "工作中";
   }
 
+  const handleTestSound = async () => {
+    try {
+      // 这里用提示音文件，也可以换成其他音频
+      const { sound } = await Audio.Sound.createAsync(
+          require("../assets/sounds/small_level_up.mp3")
+      );
+      await sound.playAsync();
+      // 播放完后卸载，避免内存泄漏
+      sound.setOnPlaybackStatusUpdate((status) => {
+        if (status.didJustFinish) {
+          sound.unloadAsync();
+        }
+      });
+    } catch (err) {
+      console.log("测试声音失败：", err);
+    }
+  };
+
+  // 跳到下个休息点前3秒
+  const handleJumpToRest = () => {
+    if (restCountdown > 0 || isPaused || timeLeft <= 0) return;
+    const now = Date.now();
+    const msToNextRest = nextRestTimestamp - now;
+    if (msToNextRest > 3000) {
+      // 计算剩余秒数
+      const leftSec = Math.round((endTimestamp - now) / 1000);
+      const secToNextRest = Math.round(msToNextRest / 1000);
+      // 让 endTimestamp 只剩下3秒到下次休息点
+      setEndTimestamp(now + 3000 + (leftSec - secToNextRest) * 1000);
+      setTimeLeft(secToNextRest > 3 ? leftSec - (secToNextRest - 3) : leftSec);
+      setNextRestTimestamp(now + 3000); // !!! 新增：让下次休息时间就是3秒后
+    }
+  };
+
   return (
       <View style={styles.container}>
-        {/* 右下角背景番茄装饰 */}
-        <Image
-            source={pomodoroBg}
-            style={styles.pomodoroBg}
-            resizeMode="contain"
-        />
-
-        {/* 主番茄 */}
-        <Pressable  onPress={handlePomodoroPress} style={styles.clock}>
+        <Image source={pomodoroBg} style={styles.pomodoroBg} resizeMode="contain" />
+        <Pressable onPress={handlePomodoroPress} style={styles.clock}>
           <Text style={styles.timeText}>{formatTime(timeLeft)}</Text>
           <Text style={styles.statusText}>{statusText}</Text>
-        </Pressable >
+        </Pressable>
+
+        {/* 主动测试声音的按钮 */}
+        <Pressable onPress={handleTestSound} style={styles.testButton}>
+          <Text style={styles.testButtonText}>测试提示音</Text>
+        </Pressable>
+        {/* 跳到下个休息点前3秒 */}
+        <Pressable onPress={handleJumpToRest} style={[styles.testButton, {marginTop: 16}]}>
+          <Text style={styles.testButtonText}>跳到下个休息前3秒</Text>
+        </Pressable>
+
       </View>
   );
 }
@@ -173,7 +180,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center"
   },
-  // 主番茄
   clock: {
     width: 250,
     height: 250,
@@ -194,14 +200,25 @@ const styles = StyleSheet.create({
     color: "#fff",
     marginTop: 18
   },
-  // 右下角背景番茄
   pomodoroBg: {
     position: "absolute",
-    width: 460,      // 比主番茄稍大
+    width: 460,
     height: 460,
-    right: -200,      // 让图片部分露出
-    bottom: -150,     // 让图片部分露出
-    opacity: 0.5,   // 淡化
-    zIndex: -1       // 保证在主番茄后面
+    right: -200,
+    bottom: -150,
+    opacity: 0.5,
+    zIndex: -1
+  },
+  testButton: {
+    marginTop: 30,
+    paddingVertical: 10,
+    paddingHorizontal: 32,
+    backgroundColor: "#FF6347",
+    borderRadius: 8,
+  },
+  testButtonText: {
+    color: "#fff",
+    fontSize: 16,
+    fontWeight: "bold",
   }
 });
