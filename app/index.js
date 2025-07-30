@@ -113,7 +113,7 @@ export default function Page() {
   } else if (isPaused) {
     statusText = "暂停中";
   } else if (restCountdown > 0) {
-    statusText = `休息剩余：${restCountdown}s`;
+    statusText = `休息中`;
   } else {
     statusText = "工作中";
   }
@@ -160,14 +160,14 @@ export default function Page() {
           <Text style={styles.statusText}>{statusText}</Text>
         </Pressable>
 
-        {/* 主动测试声音的按钮 */}
-        <Pressable onPress={handleTestSound} style={styles.testButton}>
-          <Text style={styles.testButtonText}>测试提示音</Text>
-        </Pressable>
-        {/* 跳到下个休息点前3秒 */}
-        <Pressable onPress={handleJumpToRest} style={[styles.testButton, {marginTop: 16}]}>
-          <Text style={styles.testButtonText}>跳到下个休息前3秒</Text>
-        </Pressable>
+        {/*/!* 主动测试声音的按钮 *!/*/}
+        {/*<Pressable onPress={handleTestSound} style={styles.testButton}>*/}
+        {/*  <Text style={styles.testButtonText}>测试提示音</Text>*/}
+        {/*</Pressable>*/}
+        {/*/!* 跳到下个休息点前3秒 *!/*/}
+        {/*<Pressable onPress={handleJumpToRest} style={[styles.testButton, {marginTop: 16}]}>*/}
+        {/*  <Text style={styles.testButtonText}>跳到下个休息前3秒</Text>*/}
+        {/*</Pressable>*/}
 
       </View>
   );
@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
     width: 250,
     height: 250,
     borderRadius: 130,
-    backgroundColor: "#FF6347",
+    backgroundColor: "#ff7157",
     justifyContent: "center",
     alignItems: "center",
     elevation: 12,
