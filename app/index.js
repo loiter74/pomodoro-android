@@ -1,0 +1,114 @@
+import React, { useState, useEffect, useRef } from "react";
+import { StyleSheet, Text, View, TouchableOpacity, Vibration } from "react-native";
+
+// 总时长90分钟（秒）
+const TOTAL_TIME = 90 * 60;
+
+function getRandomRestInterval() {
+  // 返回3~5分钟之间的随机秒数
+  return 3 * 60 + Math.floor(Math.random() * (2 * 60 + 1));
+}
+
+export default function Page() {
+  const [timeLeft, setTimeLeft] = useState(TOTAL_TIME);
+  const [isPaused, setIsPaused] = useState(false);
+  const [status, setStatus] = useState("工作中"); // "工作中"、"休息中"、"暂停中"、"已完成"
+  const [restCountdown, setRestCountdown] = useState(0);
+
+  const restTimerRef = useRef(null);
+  const mainTimerRef = useRef(null);
+  const randomRestIntervalRef = useRef(getRandomRestInterval());
+
+  // 主倒计时
+  useEffect(() => {
+    if (isPaused || timeLeft <= 0) return;
+    mainTimerRef.current = setInterval(() => {
+      setTimeLeft((prev) => prev - 1);
+    }, 1000);
+    return () => clearInterval(mainTimerRef.current);
+  }, [isPaused, timeLeft]);
+
+  // 休息提示逻辑
+  useEffect(() => {
+    if (isPaused || status !== "工作中" || timeLeft <= 0) return;
+    restTimerRef.current = setTimeout(() => {
+      setStatus("休息中");
+      setRestCountdown(10); // 休息10秒
+      Vibration.vibrate(1000); // 振动1秒
+    }, randomRestIntervalRef.current * 1000);
+
+    return () => clearTimeout(restTimerRef.current);
+  }, [isPaused, status, timeLeft]);
+
+  // 休息倒计时
+  useEffect(() => {
+    if (restCountdown === 0) return;
+    const timer = setInterval(() => {
+      setRestCountdown((prev) => prev - 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [restCountdown]);
+
+  // 休息结束后，恢复工作状态并设置下次休息时间
+  useEffect(() => {
+    if (restCountdown === 0 && status === "休息中") {
+      setStatus("工作中");
+      randomRestIntervalRef.current = getRandomRestInterval();
+    }
+  }, [restCountdown, status]);
+
+  // 点击大番茄：暂停/恢复
+  const handleTomatoPress = () => {
+    if (timeLeft <= 0) return;
+    setIsPaused((prev) => !prev);
+    if (!isPaused) {
+      setStatus("暂停中");
+    } else {
+      setStatus(restCountdown > 0 ? "休息中" : "工作中");
+    }
+  };
+
+  // 格式化时间
+  const formatTime = (sec) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+  };
+
+  // 计时结束
+  useEffect(() => {
+    if (timeLeft === 0) {
+      setStatus("已完成");
+      setIsPaused(true);
+      clearTimeout(restTimerRef.current);
+      clearInterval(mainTimerRef.current);
+    }
+  }, [timeLeft]);
+
+  return (
+      <View style={styles.container}>
+        <TouchableOpacity onPress={handleTomatoPress} style={styles.tomato}>
+          <Text style={styles.timeText}>{formatTime(timeLeft)}</Text>
+          <Text style={styles.statusText}>{status}</Text>
+          {isPaused && status === "暂停中" && (
+              <Text style={styles.pausedTip}>点击继续</Text>
+          )}
+        </TouchableOpacity>
+        <Text style={styles.tip}>点击大番茄可暂停/恢复</Text>
+        <Text style={styles.tip2}>每3-5分钟随机弹出10秒“休息中”</Text>
+      </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#fff" },
+  tomato: {
+    width: 260, height: 260, borderRadius: 130, backgroundColor: "#FF6347",
+    justifyContent: "center", alignItems: "center", elevation: 12, shadowColor: "#000"
+  },
+  timeText: { fontSize: 56, color: "#fff", fontWeight: "bold" },
+  statusText: { fontSize: 30, color: "#fff", marginTop: 18 },
+  pausedTip: { fontSize: 20, color: "#ffe", marginTop: 10 },
+  tip: { marginTop: 40, color: "#888", fontSize: 16 },
+  tip2: { color: "#aaa", marginTop: 10, fontSize: 14 }
+});
