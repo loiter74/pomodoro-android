@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { StyleSheet, Text, View, Pressable , Vibration, Image } from "react-native";
 import { Audio } from "expo-av";
 import pomodoroBg from "../assets/images/pomodoro_bg.png";
+import "./index.css"; // 这里引入全局CSS
 
 // 总时长90分钟（秒）
 const TOTAL_TIME = 90 * 60;
