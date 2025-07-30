@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { StyleSheet, Text, View, TouchableOpacity, Vibration } from "react-native";
+import { Audio } from "expo-av";
 
 // 总时长90分钟（秒）
 const TOTAL_TIME = 90 * 60;
@@ -18,13 +19,46 @@ export default function Page() {
   const restTimerRef = useRef(null);
   const mainTimerRef = useRef(null);
   const randomRestIntervalRef = useRef(getRandomRestInterval());
+  const shortBreakSoundRef = useRef(null);
+  const finishSoundRef = useRef(null);
+
+  // 加载提示音
+  async function playRestSound() {
+    try {
+      if (shortBreakSoundRef.current) {
+        await shortBreakSoundRef.current.unloadAsync();
+        shortBreakSoundRef.current = null;
+      }
+      const { sound } = await Audio.Sound.createAsync(
+          require("../assets/sounds/small_level_up.mp3")
+      );
+      shortBreakSoundRef.current = sound;
+      await sound.playAsync();
+    } catch (err) {
+      console.log(err);
+    }
+  }
+
+  async function playFinishSound() {
+    try {
+      if (finishSoundRef.current) {
+        await finishSoundRef.current.unloadAsync();
+        finishSoundRef.current = null;
+      }
+      const { sound } = await Audio.Sound.createAsync(finishSound);
+      finishSoundRef.current = sound;
+      await sound.playAsync();
+    } catch (err) {
+      console.log("播放结束音效失败：", err);
+    }
+  }
 
   // 主倒计时
   useEffect(() => {
     if (isPaused || timeLeft <= 0) return;
     mainTimerRef.current = setInterval(() => {
       setTimeLeft((prev) => prev - 1);
-    }, 1000);
+    }, 1000, );
     return () => clearInterval(mainTimerRef.current);
   }, [isPaused, timeLeft]);
 
@@ -35,6 +69,7 @@ export default function Page() {
       setStatus("休息中");
       setRestCountdown(10); // 休息10秒
       Vibration.vibrate(1000); // 振动1秒
+      playRestSound();
     }, randomRestIntervalRef.current * 1000);
 
     return () => clearTimeout(restTimerRef.current);
@@ -82,8 +117,21 @@ export default function Page() {
       setIsPaused(true);
       clearTimeout(restTimerRef.current);
       clearInterval(mainTimerRef.current);
+      playFinishSound(); // 播放结束音效
     }
   }, [timeLeft]);
+
+  // 卸载时释放音频资源
+  useEffect(() => {
+    return () => {
+      if (shortBreakSoundRef.current) {
+        shortBreakSoundRef.current.unloadAsync();
+      }
+      if (finishSoundRef.current) {
+        finishSoundRef.current.unloadAsync();
+      }
+    };
+  }, []);
 
   return (
       <View style={styles.container}>
