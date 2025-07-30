@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { StyleSheet, Text, View, TouchableOpacity, Vibration, Image} from "react-native";
+import { StyleSheet, Text, View, Pressable , Vibration, Image } from "react-native";
 import { Audio } from "expo-av";
 import pomodoroBg from "../assets/images/pomodoro_bg.png";
 
@@ -14,7 +14,6 @@ function getRandomRestInterval() {
 export default function Page() {
   const [timeLeft, setTimeLeft] = useState(TOTAL_TIME);
   const [isPaused, setIsPaused] = useState(false);
-  const [status, setStatus] = useState("工作中"); // "工作中"、"休息中"、"暂停中"、"已完成"
   const [restCountdown, setRestCountdown] = useState(0);
 
   const restTimerRef = useRef(null);
@@ -61,22 +60,21 @@ export default function Page() {
     if (isPaused || timeLeft <= 0) return;
     mainTimerRef.current = setInterval(() => {
       setTimeLeft((prev) => prev - 1);
-    }, 1000, );
+    }, 1000);
     return () => clearInterval(mainTimerRef.current);
   }, [isPaused, timeLeft]);
 
   // 休息提示逻辑
   useEffect(() => {
-    if (isPaused || status !== "工作中" || timeLeft <= 0) return;
+    if (isPaused || restCountdown > 0 || timeLeft <= 0) return;
     restTimerRef.current = setTimeout(() => {
-      setStatus("休息中");
       setRestCountdown(10); // 休息10秒
       Vibration.vibrate(1000); // 振动1秒
       playRestSound();
     }, randomRestIntervalRef.current * 1000);
 
     return () => clearTimeout(restTimerRef.current);
-  }, [isPaused, status, timeLeft]);
+  }, [isPaused, restCountdown, timeLeft]);
 
   // 休息倒计时
   useEffect(() => {
@@ -87,36 +85,16 @@ export default function Page() {
     return () => clearInterval(timer);
   }, [restCountdown]);
 
-  // 休息结束后，恢复工作状态并设置下次休息时间
+  // 休息结束后，设置下次休息时间
   useEffect(() => {
-    if (restCountdown === 0 && status === "休息中") {
-      setStatus("工作中");
+    if (restCountdown === 0 && timeLeft > 0) {
       randomRestIntervalRef.current = getRandomRestInterval();
     }
-  }, [restCountdown, status]);
-
-  // 点击大番茄：暂停/恢复
-  const handleTomatoPress = () => {
-    if (timeLeft <= 0) return;
-    setIsPaused((prev) => !prev);
-    if (!isPaused) {
-      setStatus("暂停中");
-    } else {
-      setStatus(restCountdown > 0 ? "休息中" : "工作中");
-    }
-  };
-
-  // 格式化时间
-  const formatTime = (sec) => {
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
-  };
+  }, [restCountdown, timeLeft]);
 
   // 计时结束
   useEffect(() => {
     if (timeLeft === 0) {
-      setStatus("已完成");
       setIsPaused(true);
       clearTimeout(restTimerRef.current);
       clearInterval(mainTimerRef.current);
@@ -136,6 +114,39 @@ export default function Page() {
     };
   }, []);
 
+
+  const isSwitchingRef = useRef(false);
+
+// 点击大番茄：只切换 isPaused
+  const handlePomodoroPress = () => {
+    if (timeLeft <= 0) return;
+    if (isSwitchingRef.current) return; // 连续点击时直接return
+    isSwitchingRef.current = true;
+    setIsPaused((prev) => !prev);
+    setTimeout(() => {
+      isSwitchingRef.current = false;
+    }, 300); // 300ms内不再响应点击
+  };
+
+  // 格式化时间
+  const formatTime = (sec) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+  };
+
+  // 状态显示文案
+  let statusText = "";
+  if (timeLeft === 0) {
+    statusText = "已完成";
+  } else if (isPaused) {
+    statusText = "暂停中";
+  } else if (restCountdown > 0) {
+    statusText = `休息剩余：${restCountdown}s`;
+  } else {
+    statusText = "工作中";
+  }
+
   return (
       <View style={styles.container}>
         {/* 右下角背景番茄装饰 */}
@@ -146,14 +157,10 @@ export default function Page() {
         />
 
         {/* 主番茄 */}
-        <TouchableOpacity onPress={handleTomatoPress} style={styles.clock}>
+        <Pressable  onPress={handlePomodoroPress} style={styles.clock}>
           <Text style={styles.timeText}>{formatTime(timeLeft)}</Text>
-          <Text style={styles.statusText}>{status}</Text>
-        </TouchableOpacity>
-
-        {/* 其他说明文字 */}
-        {/* <Text style={styles.tip}>点击大番茄可暂停/恢复</Text>
-    <Text style={styles.tip2}>每3-5分钟随机弹出10秒“休息中”</Text> */}
+          <Text style={styles.statusText}>{statusText}</Text>
+        </Pressable >
       </View>
   );
 }
