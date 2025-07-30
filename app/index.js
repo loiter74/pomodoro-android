@@ -2,8 +2,8 @@ import React, { useState, useEffect, useRef } from "react";
 import { StyleSheet, Text, View, Pressable, Vibration, Image } from "react-native";
 import { Audio } from "expo-av";
 import pomodoroBg from "../assets/images/pomodoro_bg.png";
-import "./index.css";
-import { playBeep, SOUND_PRESETS } from "./audioUtils";
+import "../index.css";
+import { playBeep, SOUND_PRESETS } from "../src/audioUtils";
 
 const TOTAL_TIME = 90 * 60;
 
@@ -118,23 +118,6 @@ export default function Page() {
     statusText = "工作中";
   }
 
-  const handleTestSound = async () => {
-    try {
-      // 这里用提示音文件，也可以换成其他音频
-      const { sound } = await Audio.Sound.createAsync(
-          require("../assets/sounds/small_level_up.mp3")
-      );
-      await sound.playAsync();
-      // 播放完后卸载，避免内存泄漏
-      sound.setOnPlaybackStatusUpdate((status) => {
-        if (status.didJustFinish) {
-          sound.unloadAsync();
-        }
-      });
-    } catch (err) {
-      console.log("测试声音失败：", err);
-    }
-  };
 
   // 跳到下个休息点前3秒
   const handleJumpToRest = () => {
@@ -160,10 +143,6 @@ export default function Page() {
           <Text style={styles.statusText}>{statusText}</Text>
         </Pressable>
 
-        {/*/!* 主动测试声音的按钮 *!/*/}
-        {/*<Pressable onPress={handleTestSound} style={styles.testButton}>*/}
-        {/*  <Text style={styles.testButtonText}>测试提示音</Text>*/}
-        {/*</Pressable>*/}
         {/*/!* 跳到下个休息点前3秒 *!/*/}
         {/*<Pressable onPress={handleJumpToRest} style={[styles.testButton, {marginTop: 16}]}>*/}
         {/*  <Text style={styles.testButtonText}>跳到下个休息前3秒</Text>*/}
