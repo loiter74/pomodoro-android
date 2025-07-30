@@ -52,10 +52,10 @@ const playCustomSound = (audioPath, volume = 0.7) => {
 
 // 预设的声音配置
 export const SOUND_PRESETS = {
-    default: { frequency: 800, duration: 0.3, volume: 0.3, type: 'sine' },
-    gentle: { frequency: 600, duration: 0.5, volume: 0.2, type: 'sine' },
-    sharp: { frequency: 1000, duration: 0.2, volume: 0.4, type: 'square' },
-    soft: { frequency: 440, duration: 0.8, volume: 0.15, type: 'triangle' },
-    notification: { frequency: 800, duration: 0.15, volume: 0.3, type: 'sine' }
+    default: { frequency: 800, duration: 0.3, volume: 0.6, type: 'sine' },
+    gentle: { frequency: 600, duration: 0.5, volume: 0.6, type: 'sine' },
+    sharp: { frequency: 1000, duration: 0.2, volume: 0.6, type: 'square' },
+    soft: { frequency: 440, duration: 0.8, volume: 0.6, type: 'triangle' },
+    notification: { frequency: 800, duration: 0.15, volume: 0.6, type: 'sine' }
 };
 

@@ -1,7 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { StyleSheet, Text, View, Pressable, Vibration, Image } from "react-native";
-import { Audio } from "expo-av";
-import pomodoroBg from "../assets/images/pomodoro_bg.png";
+import { StyleSheet, Text, View, Pressable,  Image } from "react-native";
 import "../index.css";
 import { playBeep, SOUND_PRESETS } from "../src/audioUtils";
 
@@ -29,10 +27,15 @@ export default function Page() {
   useEffect(() => {
     if (isPaused) return;
     let interval;
-    if (restCountdown > 0) {
-      // 休息期间，只处理休息倒计时
-      interval = setInterval(() => {
-        setRestCountdown((prev) => {
+    interval = setInterval(() => {
+      const now = Date.now();
+      // 主倒计时始终刷新
+      const left = Math.max(0, Math.round((endTimestamp - now) / 1000));
+      setTimeLeft(left);
+
+      if (restCountdown > 0) {
+        setRestCountdown(prev => {
+
           if (prev === 1) {
             // 休息结束，设置下次休息时间
             randomRestIntervalRef.current = getRandomRestInterval();
@@ -40,24 +43,18 @@ export default function Page() {
           }
           return prev > 0 ? prev - 1 : 0;
         });
-      }, 1000);
-    } else {
-      // 工作期间，处理主倒计时和休息触发
-      interval = setInterval(() => {
-        const now = Date.now();
-        const left = Math.max(0, Math.round((endTimestamp - now) / 1000));
-        setTimeLeft(left);
-
-        // 休息触发
+      } else {
+        // 工作期间，判断是否到下次休息点
         if (left > 0 && now >= nextRestTimestamp) {
-          setRestCountdown(10);
-          //Vibration.vibrate(1000);
-          playBeep(SOUND_PRESETS.gentle); // 或你喜欢的预设;
+          playBeep(SOUND_PRESETS.gentle);
+          setRestCountdown(10); // 进入休息
         }
-      }, 300);
-    }
+      }
+    }, 1000);
+
     return () => clearInterval(interval);
   }, [isPaused, endTimestamp, restCountdown, nextRestTimestamp]);
+
 
   // 计时结束
   useEffect(() => {
@@ -137,16 +134,16 @@ export default function Page() {
 
   return (
       <View style={styles.container}>
-        <Image source={pomodoroBg} style={styles.pomodoroBg} resizeMode="contain" />
+        <Image source={require("../assets/images/pomodoro_bg.png")} style={styles.pomodoroBg} resizeMode="contain" />
         <Pressable onPress={handlePomodoroPress} style={styles.clock}>
           <Text style={styles.timeText}>{formatTime(timeLeft)}</Text>
           <Text style={styles.statusText}>{statusText}</Text>
         </Pressable>
 
-        {/*/!* 跳到下个休息点前3秒 *!/*/}
-        {/*<Pressable onPress={handleJumpToRest} style={[styles.testButton, {marginTop: 16}]}>*/}
-        {/*  <Text style={styles.testButtonText}>跳到下个休息前3秒</Text>*/}
-        {/*</Pressable>*/}
+        {/* 跳到下个休息点前3秒 */}
+        <Pressable onPress={handleJumpToRest} style={[styles.testButton, {marginTop: 16}]}>
+          <Text style={styles.testButtonText}>跳到下个休息前3秒</Text>
+        </Pressable>
 
       </View>
   );
