@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from "react";
-import { StyleSheet, Text, View, Pressable,  Image } from "react-native";
-import "../index.css";
+import { StyleSheet, Text, View, Pressable, Image, StatusBar, Platform } from "react-native";
 import { playBeep, SOUND_PRESETS } from "../src/audioUtils";
 
+const STATUSBAR_HEIGHT = Platform.OS === 'ios' ? 44 : StatusBar.currentHeight || 24;
 const TOTAL_TIME = 90 * 60;
 
 function getRandomRestInterval() {
@@ -12,7 +12,6 @@ function getRandomRestInterval() {
 export default function Page() {
   const [isPaused, setIsPaused] = useState(false);
   const [restCountdown, setRestCountdown] = useState(0);
-
   const [endTimestamp, setEndTimestamp] = useState(Date.now() + TOTAL_TIME * 1000);
   const [timeLeft, setTimeLeft] = useState(TOTAL_TIME);
 
@@ -20,34 +19,28 @@ export default function Page() {
   const shortBreakSoundRef = useRef(null);
   const finishSoundRef = useRef(null);
 
-  // 记录下次休息的目标时间戳
   const [nextRestTimestamp, setNextRestTimestamp] = useState(Date.now() + randomRestIntervalRef.current * 1000);
 
-  // 计时主循环：每秒刷新一次剩余时间（用时间戳差）
   useEffect(() => {
     if (isPaused) return;
     let interval;
     interval = setInterval(() => {
       const now = Date.now();
-      // 主倒计时始终刷新
       const left = Math.max(0, Math.round((endTimestamp - now) / 1000));
       setTimeLeft(left);
 
       if (restCountdown > 0) {
         setRestCountdown(prev => {
-
           if (prev === 1) {
-            // 休息结束，设置下次休息时间
             randomRestIntervalRef.current = getRandomRestInterval();
             setNextRestTimestamp(Date.now() + randomRestIntervalRef.current * 1000);
           }
           return prev > 0 ? prev - 1 : 0;
         });
       } else {
-        // 工作期间，判断是否到下次休息点
         if (left > 0 && now >= nextRestTimestamp) {
           playBeep(SOUND_PRESETS.gentle);
-          setRestCountdown(10); // 进入休息
+          setRestCountdown(10);
         }
       }
     }, 1000);
@@ -55,8 +48,6 @@ export default function Page() {
     return () => clearInterval(interval);
   }, [isPaused, endTimestamp, restCountdown, nextRestTimestamp]);
 
-
-  // 计时结束
   useEffect(() => {
     if (timeLeft === 0) {
       setIsPaused(true);
@@ -64,7 +55,6 @@ export default function Page() {
     }
   }, [timeLeft]);
 
-  // 卸载时释放音频资源
   useEffect(() => {
     return () => {
       if (shortBreakSoundRef.current) {
@@ -76,16 +66,13 @@ export default function Page() {
     };
   }, []);
 
-  // 点击大番茄：只切换 isPaused
   const isSwitchingRef = useRef(false);
   const handlePomodoroPress = () => {
     if (timeLeft <= 0) return;
     if (isSwitchingRef.current) return;
     isSwitchingRef.current = true;
     setIsPaused((prev) => {
-      // 切换暂停/继续时，更新目标时间戳
       if (prev) {
-        // 继续
         setEndTimestamp(Date.now() + timeLeft * 1000);
         setNextRestTimestamp(Date.now() + randomRestIntervalRef.current * 1000);
       }
@@ -96,14 +83,12 @@ export default function Page() {
     }, 300);
   };
 
-  // 格式化时间
   const formatTime = (sec) => {
     const m = Math.floor(sec / 60);
     const s = sec % 60;
     return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
   };
 
-  // 状态显示文案
   let statusText = "";
   if (timeLeft === 0) {
     statusText = "已完成";
@@ -115,36 +100,47 @@ export default function Page() {
     statusText = "工作中";
   }
 
-
-  // 跳到下个休息点前3秒
   const handleJumpToRest = () => {
     if (restCountdown > 0 || isPaused || timeLeft <= 0) return;
     const now = Date.now();
     const msToNextRest = nextRestTimestamp - now;
     if (msToNextRest > 3000) {
-      // 计算剩余秒数
       const leftSec = Math.round((endTimestamp - now) / 1000);
       const secToNextRest = Math.round(msToNextRest / 1000);
-      // 让 endTimestamp 只剩下3秒到下次休息点
       setEndTimestamp(now + 3000 + (leftSec - secToNextRest) * 1000);
       setTimeLeft(secToNextRest > 3 ? leftSec - (secToNextRest - 3) : leftSec);
-      setNextRestTimestamp(now + 3000); // !!! 新增：让下次休息时间就是3秒后
+      setNextRestTimestamp(now + 3000);
     }
   };
 
   return (
       <View style={styles.container}>
+        {/* 整体浅灰色蒙版，内容下方，zIndex最小 */}
+        <View style={styles.pageMask} pointerEvents="none" />
+
+        {/* 只在移动端显示状态栏灰色蒙版 */}
+        {Platform.OS !== 'web' && (
+            <>
+              <StatusBar barStyle="dark-content" translucent backgroundColor="transparent" />
+              <View style={styles.statusBarMask} pointerEvents="none" />
+            </>
+        )}
+
+        {/* 背景图片 */}
         <Image source={require("../assets/images/pomodoro_bg.png")} style={styles.pomodoroBg} resizeMode="contain" />
+
         <Pressable onPress={handlePomodoroPress} style={styles.clock}>
           <Text style={styles.timeText}>{formatTime(timeLeft)}</Text>
           <Text style={styles.statusText}>{statusText}</Text>
         </Pressable>
 
-        {/* 跳到下个休息点前3秒 */}
         <Pressable onPress={handleJumpToRest} style={[styles.testButton, {marginTop: 16}]}>
           <Text style={styles.testButtonText}>跳到下个休息前3秒</Text>
         </Pressable>
 
+        <Text style={styles.bottomText}>
+          专注每一刻，成就更好的自己
+        </Text>
       </View>
   );
 }
@@ -156,9 +152,24 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center"
   },
+  pageMask: {
+    position: "absolute",
+    top: 0, left: 0, right: 0, bottom: 0,
+    backgroundColor: "rgba(255,201,142,0.11)",
+    zIndex: 0,
+  },
+  statusBarMask: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: STATUSBAR_HEIGHT,
+    backgroundColor: "rgba(220,220,220,0.7)",
+    zIndex: 100,
+  },
   clock: {
-    width: 250,
-    height: 250,
+    width: 230,
+    height: 230,
     borderRadius: 130,
     backgroundColor: "#ff7157",
     justifyContent: "center",
@@ -196,5 +207,12 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 16,
     fontWeight: "bold",
+  },
+  bottomText: {
+    marginTop: 16,
+    color: "#888",
+    fontSize: 16,
+    textAlign: "center",
+    alignSelf: "center",
   }
 });
