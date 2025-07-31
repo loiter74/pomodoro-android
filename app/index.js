@@ -1,8 +1,17 @@
 import React, { useState, useEffect, useRef } from "react";
-import { StyleSheet, Text, View, Pressable, Image, StatusBar, Platform } from "react-native";
+import {
+  StyleSheet,
+  Text,
+  View,
+  Pressable,
+  Image,
+  StatusBar,
+  Platform
+} from "react-native";
 import { playBeep, SOUND_PRESETS } from "../src/audioUtils";
 
-const STATUSBAR_HEIGHT = Platform.OS === 'ios' ? 44 : StatusBar.currentHeight || 24;
+const STATUSBAR_HEIGHT =
+    Platform.OS === "ios" ? 44 : StatusBar.currentHeight || 24;
 const TOTAL_TIME = 90 * 60;
 
 function getRandomRestInterval() {
@@ -12,14 +21,18 @@ function getRandomRestInterval() {
 export default function Page() {
   const [isPaused, setIsPaused] = useState(false);
   const [restCountdown, setRestCountdown] = useState(0);
-  const [endTimestamp, setEndTimestamp] = useState(Date.now() + TOTAL_TIME * 1000);
+  const [endTimestamp, setEndTimestamp] = useState(
+      Date.now() + TOTAL_TIME * 1000
+  );
   const [timeLeft, setTimeLeft] = useState(TOTAL_TIME);
 
   const randomRestIntervalRef = useRef(getRandomRestInterval());
   const shortBreakSoundRef = useRef(null);
   const finishSoundRef = useRef(null);
 
-  const [nextRestTimestamp, setNextRestTimestamp] = useState(Date.now() + randomRestIntervalRef.current * 1000);
+  const [nextRestTimestamp, setNextRestTimestamp] = useState(
+      Date.now() + randomRestIntervalRef.current * 1000
+  );
 
   useEffect(() => {
     if (isPaused) return;
@@ -30,10 +43,12 @@ export default function Page() {
       setTimeLeft(left);
 
       if (restCountdown > 0) {
-        setRestCountdown(prev => {
+        setRestCountdown((prev) => {
           if (prev === 1) {
             randomRestIntervalRef.current = getRandomRestInterval();
-            setNextRestTimestamp(Date.now() + randomRestIntervalRef.current * 1000);
+            setNextRestTimestamp(
+                Date.now() + randomRestIntervalRef.current * 1000
+            );
           }
           return prev > 0 ? prev - 1 : 0;
         });
@@ -43,7 +58,7 @@ export default function Page() {
           setRestCountdown(10);
         }
       }
-    }, 1000);
+    }, 300);
 
     return () => clearInterval(interval);
   }, [isPaused, endTimestamp, restCountdown, nextRestTimestamp]);
@@ -74,7 +89,9 @@ export default function Page() {
     setIsPaused((prev) => {
       if (prev) {
         setEndTimestamp(Date.now() + timeLeft * 1000);
-        setNextRestTimestamp(Date.now() + randomRestIntervalRef.current * 1000);
+        setNextRestTimestamp(
+            Date.now() + randomRestIntervalRef.current * 1000
+        );
       }
       return !prev;
     });
@@ -86,7 +103,9 @@ export default function Page() {
   const formatTime = (sec) => {
     const m = Math.floor(sec / 60);
     const s = sec % 60;
-    return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+    return `${m.toString().padStart(2, "0")}:${s
+        .toString()
+        .padStart(2, "0")}`;
   };
 
   let statusText = "";
@@ -107,36 +126,51 @@ export default function Page() {
     if (msToNextRest > 3000) {
       const leftSec = Math.round((endTimestamp - now) / 1000);
       const secToNextRest = Math.round(msToNextRest / 1000);
-      setEndTimestamp(now + 3000 + (leftSec - secToNextRest) * 1000);
-      setTimeLeft(secToNextRest > 3 ? leftSec - (secToNextRest - 3) : leftSec);
+      setEndTimestamp(
+          now + 3000 + (leftSec - secToNextRest) * 1000
+      );
+      setTimeLeft(
+          secToNextRest > 3 ? leftSec - (secToNextRest - 3) : leftSec
+      );
       setNextRestTimestamp(now + 3000);
     }
   };
 
   return (
       <View style={styles.container}>
+        {/* 右下角背景图片 */}
+        <Image
+            source={require("../assets/images/pomodoro_bg.png")}
+            style={styles.pomodoroBg}
+            resizeMode="contain"
+        />
+
         {/* 整体浅灰色蒙版，内容下方，zIndex最小 */}
         <View style={styles.pageMask} pointerEvents="none" />
 
         {/* 只在移动端显示状态栏灰色蒙版 */}
-        {Platform.OS !== 'web' && (
+        {Platform.OS !== "web" && (
             <>
-              <StatusBar barStyle="dark-content" translucent backgroundColor="transparent" />
+              <StatusBar
+                  barStyle="dark-content"
+                  translucent
+                  backgroundColor="transparent"
+              />
               <View style={styles.statusBarMask} pointerEvents="none" />
             </>
         )}
-
-        {/* 背景图片 */}
-        <Image source={require("../assets/images/pomodoro_bg.png")} style={styles.pomodoroBg} resizeMode="contain" />
 
         <Pressable onPress={handlePomodoroPress} style={styles.clock}>
           <Text style={styles.timeText}>{formatTime(timeLeft)}</Text>
           <Text style={styles.statusText}>{statusText}</Text>
         </Pressable>
 
-        <Pressable onPress={handleJumpToRest} style={[styles.testButton, {marginTop: 16}]}>
-          <Text style={styles.testButtonText}>跳到下个休息前3秒</Text>
-        </Pressable>
+        {/*<Pressable*/}
+        {/*    onPress={handleJumpToRest}*/}
+        {/*    style={[styles.testButton, { marginTop: 16 }]}*/}
+        {/*>*/}
+        {/*  <Text style={styles.testButtonText}>跳到下个休息前3秒</Text>*/}
+        {/*</Pressable>*/}
 
         <Text style={styles.bottomText}>
           专注每一刻，成就更好的自己
@@ -152,11 +186,23 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center"
   },
+  pomodoroBg: {
+    position: "absolute",
+    width: 460,       // 你可以根据实际需求调整大小
+    height: 460,
+    right: -190,       // 让图片露出一部分在右下角
+    bottom: -160,
+    opacity: 0.5,
+    zIndex: 0
+  },
   pageMask: {
     position: "absolute",
-    top: 0, left: 0, right: 0, bottom: 0,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     backgroundColor: "rgba(255,201,142,0.11)",
-    zIndex: 0,
+    zIndex: 1,
   },
   statusBarMask: {
     position: "absolute",
@@ -168,33 +214,25 @@ const styles = StyleSheet.create({
     zIndex: 100,
   },
   clock: {
-    width: 230,
-    height: 230,
+    width: 240,
+    height: 240,
     borderRadius: 130,
     backgroundColor: "#ff7157",
     justifyContent: "center",
     alignItems: "center",
     elevation: 12,
-    shadowColor: "#000"
+    shadowColor: "#000",
+    zIndex: 10,
   },
   timeText: {
     fontSize: 56,
     color: "#fff",
-    fontWeight: "bold"
+    fontWeight: "bold",
   },
   statusText: {
     fontSize: 30,
     color: "#fff",
-    marginTop: 18
-  },
-  pomodoroBg: {
-    position: "absolute",
-    width: 460,
-    height: 460,
-    right: -200,
-    bottom: -150,
-    opacity: 0.5,
-    zIndex: -1
+    marginTop: 18,
   },
   testButton: {
     marginTop: 30,
@@ -202,6 +240,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
     backgroundColor: "#FF6347",
     borderRadius: 8,
+    zIndex: 10,
   },
   testButtonText: {
     color: "#fff",
@@ -214,5 +253,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     textAlign: "center",
     alignSelf: "center",
-  }
+    zIndex: 10,
+  },
 });
