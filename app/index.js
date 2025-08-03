@@ -58,7 +58,7 @@ export default function Page() {
           setRestCountdown(10);
         }
       }
-    }, 300);
+    }, 1000);
 
     return () => clearInterval(interval);
   }, [isPaused, endTimestamp, restCountdown, nextRestTimestamp]);
